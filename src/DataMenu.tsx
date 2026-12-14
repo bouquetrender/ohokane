@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet, Moon, Sun } from 'lucide-react'
 import { backupJSON, byDate, exportCSV, localDate, parseBackup, type Ledger } from './ledger'
 import { replaceLedger } from './storage'
 import { Sheet } from './Sheet'
+import type { Theme } from './theme'
 
 async function saveFile(ledger: Ledger, format: 'json' | 'csv') {
   const csv = format === 'csv'
@@ -25,8 +26,9 @@ async function saveFile(ledger: Ledger, format: 'json' | 'csv') {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000)
 }
 
-export function DataMenu({ ledger, close, updated }: {
+export function DataMenu({ ledger, close, updated, theme, setTheme }: {
   ledger: Ledger; close: () => void; updated: (date?: string) => Promise<void>
+  theme: Theme; setTheme: (theme: Theme) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [backup, setBackup] = useState<Ledger>()
@@ -60,7 +62,7 @@ export function DataMenu({ ledger, close, updated }: {
   }
 
   return (
-    <Sheet title={backup ? '恢复备份' : '账本数据'} close={() => { if (!busy) close() }}>
+    <Sheet title={backup ? '恢复备份' : '设置'} close={() => { if (!busy) close() }}>
       {backup ? <>
         <p className="mb-2">{backup.entries.length} 笔记录，{backup.customCategories.length} 个自定义分类</p>
         {backup.entries.length > 0 && <p className="muted text-sm">
@@ -71,6 +73,13 @@ export function DataMenu({ ledger, close, updated }: {
         <button className="w-full mt-3 py-3 muted" disabled={busy}
           onClick={() => { setBackup(undefined); setError('') }}>取消</button>
       </> : <>
+        <h3 className="text-sm muted mb-2">主题</h3>
+        <div className="segments mb-7" role="group" aria-label="主题">
+          <button aria-pressed={theme === 'system'} onClick={() => setTheme('system')}>跟随系统</button>
+          <button aria-pressed={theme === 'light'} onClick={() => setTheme('light')}><Sun size={16}/>浅色</button>
+          <button aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}><Moon size={16}/>深色</button>
+        </div>
+        <h3 className="font-medium mb-2">账本数据</h3>
         <p className="text-sm muted leading-6 mb-5">
           共 {ledger.entries.length} 笔记录，仅保存在当前设备。建议定期将 JSON 备份存到「文件」或 iCloud 云盘。
         </p>

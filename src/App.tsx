@@ -6,8 +6,10 @@ import { Editor } from './Editor'
 import { DataMenu } from './DataMenu'
 import { Sheet } from './Sheet'
 import { EmptyBook } from './EmptyBook'
+import { ExpenseStats } from './ExpenseStats'
+import { useTheme } from './theme'
 
-type Panel = 'month' | 'data' | 'new' | Entry | null
+type Panel = 'month' | 'data' | 'new' | 'stats' | Entry | null
 
 function MonthPicker({ month, select, close }: {
   month: string; select: (value: string) => void; close: () => void
@@ -39,6 +41,7 @@ function dayTitle(value: string, today: string) {
 }
 
 export default function App() {
+  const [theme, setTheme] = useTheme()
   const [today, setToday] = useState(localDate())
   const [month, setMonth] = useState(today.slice(0, 7))
   const [ledger, setLedger] = useState<Ledger>()
@@ -89,7 +92,7 @@ export default function App() {
     <main className="book">
       <header className="flex items-center justify-between">
         <h1 className="wordmark"><span aria-hidden="true"/>ohokane</h1>
-        <button className="icon-btn -mr-2" aria-label="账本数据" disabled={!ready} onClick={() => setPanel('data')}>
+        <button className="icon-btn -mr-2" aria-label="主题与账本数据" disabled={!ready} onClick={() => setPanel('data')}>
           <Ellipsis size={25} strokeWidth={2.6}/>
         </button>
       </header>
@@ -108,10 +111,15 @@ export default function App() {
                 onClick={() => select(moveMonth(month, 1))}><ChevronRight size={21}/></button>
             </div>
           </div>
-          <div className="muted mt-6 mb-1 text-sm">{month === today.slice(0, 7) ? '本月支出' : '当月支出'}</div>
-          <div className={'total ' + (expense >= 1e10 ? 'long' : expense >= 1e8 ? 'medium' : '')}>
-            <span>¥</span>{money(expense)}
-          </div>
+          <button className="block mt-6 max-w-full text-left" aria-haspopup="dialog"
+            title="查看支出分类统计" onClick={() => setPanel('stats')}>
+            <span className="muted flex items-center gap-1 mb-1 text-sm">
+              {month === today.slice(0, 7) ? '本月支出' : '当月支出'}<ChevronRight size={14}/>
+            </span>
+            <span className={'block total ' + (expense >= 1e10 ? 'long' : expense >= 1e8 ? 'medium' : '')}>
+              <span>¥</span>{money(expense)}
+            </span>
+          </button>
           <div className="figures">
             <div><span>收入</span><b>¥ {money(income)}</b></div>
             <div><span>结余</span><b>{balance < 0 ? '−' : ''}¥ {money(Math.abs(balance))}</b></div>
@@ -138,7 +146,9 @@ export default function App() {
         </footer>
       </>}
       {panel === 'month' && <MonthPicker month={month} select={select} close={close}/>}
-      {ledger && panel === 'data' && <DataMenu ledger={ledger} close={close} updated={updated}/>}
+      {ledger && panel === 'stats' && <ExpenseStats entries={ledger.entries} month={month} close={close}/>}
+      {ledger && panel === 'data' && <DataMenu ledger={ledger} close={close} updated={updated}
+        theme={theme} setTheme={setTheme}/>}
       {ledger && (panel === 'new' || (panel && typeof panel === 'object')) &&
         <Editor entry={panel === 'new' ? undefined : panel} categories={ledger.customCategories}
           month={month} close={close} updated={updated}/>}
