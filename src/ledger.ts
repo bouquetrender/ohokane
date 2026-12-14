@@ -44,6 +44,20 @@ export function byDate(a: Entry, b: Entry) {
   return b.date.localeCompare(a.date) || b.createdAt - a.createdAt
 }
 
+export function searchEntries(entries: Entry[], query: string) {
+  const keyword = query.normalize('NFKC').trim().toLowerCase()
+  if (!keyword) return []
+
+  const amount = keyword.match(/^([+−-]?)\s*¥?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)\s*元?$/)
+  const cents = amount ? parseCents(amount[2].replaceAll(',', '')) : 0
+  const kind = amount?.[1] ? amount[1] === '+' ? 'income' : 'expense' : undefined
+  return entries.filter(entry =>
+    (entry.cents === cents && (!kind || entry.kind === kind)) ||
+    entry.category.normalize('NFKC').toLowerCase().includes(keyword) ||
+    entry.note.normalize('NFKC').toLowerCase().includes(keyword)
+  ).sort(byDate)
+}
+
 export function summarize(entries: Entry[], month: string) {
   const days = new Map<string, Entry[]>()
   let expense = 0

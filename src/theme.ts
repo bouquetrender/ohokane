@@ -5,11 +5,11 @@ export type Theme = 'system' | 'light' | 'dark'
 function savedTheme(): Theme {
   try {
     const saved = localStorage.getItem('ohokane.theme')
-    if (saved === 'light' || saved === 'dark') return saved
+    if (saved === 'light' || saved === 'dark' || saved === 'system') return saved
   } catch {
     // 存储不可用时仍允许在本次使用中切换主题。
   }
-  return 'system'
+  return 'light'
 }
 
 export function useTheme() {

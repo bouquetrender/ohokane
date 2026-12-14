@@ -29,7 +29,7 @@ export function ExpenseStats({ entries, month, close }: {
   const size = selected ? detail?.items.length ?? 0 : count
 
   return (
-    <Sheet title={selected ?? '分类统计'} close={close} back={selected ? () => setSelected(undefined) : undefined}>
+    <Sheet title={selected ?? '分类统计'} close={close} backLabel="返回分类统计" back={selected ? () => setSelected(undefined) : undefined}>
       <div className="segments" role="group" aria-label="统计周期">
         {(Object.keys(periods) as Period[]).map(key =>
           <button key={key} aria-pressed={period === key} onClick={() => setPeriod(key)}>{periods[key]}</button>

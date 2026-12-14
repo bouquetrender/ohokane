@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet, Moon, Sun } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, FileSpreadsheet, Moon, Search, Sun } from 'lucide-react'
 import { backupJSON, byDate, exportCSV, localDate, parseBackup, type Ledger } from './ledger'
 import { replaceLedger } from './storage'
 import { Sheet } from './Sheet'
+import { EntrySearch } from './EntrySearch'
 import type { Theme } from './theme'
 
 async function saveFile(ledger: Ledger, format: 'json' | 'csv') {
@@ -26,11 +27,12 @@ async function saveFile(ledger: Ledger, format: 'json' | 'csv') {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000)
 }
 
-export function DataMenu({ ledger, close, updated, theme, setTheme }: {
-  ledger: Ledger; close: () => void; updated: (date?: string) => Promise<void>
+export function DataMenu({ ledger, close, updated, reload, theme, setTheme }: {
+  ledger: Ledger; close: () => void; updated: (date?: string) => Promise<void>; reload: () => Promise<void>
   theme: Theme; setTheme: (theme: Theme) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
+  const [searching, setSearching] = useState(false)
   const [backup, setBackup] = useState<Ledger>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -62,8 +64,9 @@ export function DataMenu({ ledger, close, updated, theme, setTheme }: {
   }
 
   return (
-    <Sheet title={backup ? '恢复备份' : '设置'} close={() => { if (!busy) close() }}>
-      {backup ? <>
+    <Sheet title={searching ? '搜索账单' : backup ? '恢复备份' : '设置'} close={() => { if (!busy) close() }}
+      backLabel="返回设置" back={searching ? () => setSearching(false) : undefined}>
+      {searching ? <EntrySearch ledger={ledger} reload={reload}/> : backup ? <>
         <p className="mb-2">{backup.entries.length} 笔记录，{backup.customCategories.length} 个自定义分类</p>
         {backup.entries.length > 0 && <p className="muted text-sm">
           {backup.entries.at(-1)?.date} 至 {backup.entries[0].date}
@@ -73,6 +76,9 @@ export function DataMenu({ ledger, close, updated, theme, setTheme }: {
         <button className="w-full mt-3 py-3 muted" disabled={busy}
           onClick={() => { setBackup(undefined); setError('') }}>取消</button>
       </> : <>
+        <button className="action mb-5" disabled={busy} onClick={() => { setError(''); setSearching(true) }}>
+          <Search/>搜索账单<span><ChevronRight size={16}/></span>
+        </button>
         <h3 className="text-sm muted mb-2">主题</h3>
         <div className="segments mb-7" role="group" aria-label="主题">
           <button aria-pressed={theme === 'system'} onClick={() => setTheme('system')}>跟随系统</button>
