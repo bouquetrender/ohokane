@@ -9,7 +9,9 @@ export interface Entry {
   note: string
   createdAt: number
 }
-export interface Ledger { entries: Entry[]; customCategories: Category[] }
+export interface Budget { month: string; cents: number }
+export interface Backup { entries: Entry[]; customCategories: Category[]; budgets?: Budget[] }
+export interface Ledger extends Backup { budgets: Budget[] }
 
 export const presets = {
   expense: ['餐饮', '交通', '购物', '住房', '日用', '娱乐', '医疗', '旅行', '其他'],
@@ -72,19 +74,20 @@ export function summarize(entries: Entry[], month: string) {
 }
 
 export function backupJSON(ledger: Ledger) {
-  return JSON.stringify({ app: 'ohokane', version: 1, currency: 'CNY', ...ledger }, null, 2)
+  return JSON.stringify({ app: 'ohokane', version: 2, currency: 'CNY', ...ledger }, null, 2)
 }
 
 const validKind = (value: unknown): value is Kind => value === 'income' || value === 'expense'
 
-export function parseBackup(source: string): Ledger {
+export function parseBackup(source: string): Backup {
   let data
   try {
     data = JSON.parse(source)
   } catch {
     throw new Error('无法读取文件，请选择 ohokane 导出的 JSON 备份。')
   }
-  if (data?.app !== 'ohokane' || data.version !== 1 || data.currency !== 'CNY'
+  if (data?.app !== 'ohokane' || ![1, 2].includes(data.version) || data.currency !== 'CNY'
+      || (data.version === 2 && !Array.isArray(data.budgets))
       || !Array.isArray(data.entries) || !Array.isArray(data.customCategories)) {
     throw new Error('备份格式或版本不支持，原账本未改动。')
   }
@@ -110,7 +113,17 @@ export function parseBackup(source: string): Ledger {
     const { id, kind, cents, category, date, note, createdAt } = item
     return { id, kind, cents, category, date, note, createdAt }
   })
-  return { entries, customCategories }
+  if (data.version === 1) return { entries, customCategories }
+  const months = new Set<string>()
+  const budgets = data.budgets.map((item: Budget) => {
+    if (typeof item?.month !== 'string' || !validDate(item.month + '-01') || months.has(item.month)
+        || !Number.isSafeInteger(item.cents) || item.cents <= 0 || item.cents >= 1e11) {
+      throw new Error('备份中的月度预算无效或重复，原账本未改动。')
+    }
+    months.add(item.month)
+    return { month: item.month, cents: item.cents }
+  })
+  return { entries, customCategories, budgets }
 }
 
 function csvText(value: string) {

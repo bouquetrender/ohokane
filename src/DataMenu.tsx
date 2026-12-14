@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, FileSpreadsheet, Moon, Search, Sun } from 'lucide-react'
-import { backupJSON, byDate, exportCSV, localDate, parseBackup, type Ledger } from './ledger'
+import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, FileSpreadsheet, Moon, Search, Sun, Wallet } from 'lucide-react'
+import { backupJSON, byDate, exportCSV, localDate, parseBackup, type Backup, type Ledger } from './ledger'
 import { replaceLedger } from './storage'
 import { Sheet } from './Sheet'
 import { EntrySearch } from './EntrySearch'
+import { MonthlyBudget } from './MonthlyBudget'
 import type { Theme } from './theme'
 
 async function saveFile(ledger: Ledger, format: 'json' | 'csv') {
@@ -27,13 +28,13 @@ async function saveFile(ledger: Ledger, format: 'json' | 'csv') {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000)
 }
 
-export function DataMenu({ ledger, close, updated, reload, theme, setTheme }: {
-  ledger: Ledger; close: () => void; updated: (date?: string) => Promise<void>; reload: () => Promise<void>
+export function DataMenu({ ledger, month, close, updated, reload, theme, setTheme }: {
+  ledger: Ledger; month: string; close: () => void; updated: (date?: string) => Promise<void>; reload: () => Promise<void>
   theme: Theme; setTheme: (theme: Theme) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
-  const [searching, setSearching] = useState(false)
-  const [backup, setBackup] = useState<Ledger>()
+  const [page, setPage] = useState<'search' | 'budget'>()
+  const [backup, setBackup] = useState<Backup>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -63,21 +64,37 @@ export function DataMenu({ ledger, close, updated, reload, theme, setTheme }: {
     }
   }
 
+  if (page) return (
+    <Sheet title={page === 'search' ? '搜索账单' : '月度预算'} close={close}
+      backLabel="返回设置" back={() => setPage(undefined)}>
+      {page === 'search' ? <EntrySearch ledger={ledger} reload={reload}/>
+        : <MonthlyBudget ledger={ledger} initialMonth={month} reload={reload}/>}
+    </Sheet>
+  )
+
   return (
-    <Sheet title={searching ? '搜索账单' : backup ? '恢复备份' : '设置'} close={() => { if (!busy) close() }}
-      backLabel="返回设置" back={searching ? () => setSearching(false) : undefined}>
-      {searching ? <EntrySearch ledger={ledger} reload={reload}/> : backup ? <>
+    <Sheet title={backup ? '恢复备份' : '设置'} close={() => { if (!busy) close() }}>
+      {backup ? <>
         <p className="mb-2">{backup.entries.length} 笔记录，{backup.customCategories.length} 个自定义分类</p>
         {backup.entries.length > 0 && <p className="muted text-sm">
           {backup.entries.at(-1)?.date} 至 {backup.entries[0].date}
         </p>}
-        <p className="my-6">恢复后将覆盖当前账本的 {ledger.entries.length} 笔记录和全部自定义分类。建议先备份当前账本。</p>
+        <p className="my-6">
+          恢复后将覆盖当前账本的 {ledger.entries.length} 笔记录和全部自定义分类。
+          {!backup.budgets ? '旧版备份不含预算，现有预算会保留。'
+            : backup.budgets.length ? `月度预算也会被覆盖，共恢复 ${backup.budgets.length} 个月的预算。`
+            : '备份中的预算为空，恢复后会清空现有预算。'}
+          建议先备份当前账本。
+        </p>
         <button className="primary" disabled={busy} onClick={restore}>确认覆盖并恢复</button>
         <button className="w-full mt-3 py-3 muted" disabled={busy}
           onClick={() => { setBackup(undefined); setError('') }}>取消</button>
       </> : <>
-        <button className="action mb-5" disabled={busy} onClick={() => { setError(''); setSearching(true) }}>
+        <button className="action" disabled={busy} onClick={() => { setError(''); setPage('search') }}>
           <Search/>搜索账单<span><ChevronRight size={16}/></span>
+        </button>
+        <button className="action mb-5" disabled={busy} onClick={() => { setError(''); setPage('budget') }}>
+          <Wallet/>月度预算<span><ChevronRight size={16}/></span>
         </button>
         <h3 className="text-sm muted mb-2">主题</h3>
         <div className="segments mb-7" role="group" aria-label="主题">

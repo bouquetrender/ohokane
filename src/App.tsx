@@ -92,7 +92,7 @@ export default function App() {
     <main className="book">
       <header className="flex items-center justify-between">
         <h1 className="wordmark"><span aria-hidden="true"/>ohokane</h1>
-        <button className="icon-btn -mr-2" aria-label="搜索账单、主题与账本数据" disabled={!ready} onClick={() => setPanel('data')}>
+        <button className="icon-btn -mr-2" aria-label="搜索账单、月度预算、主题与账本数据" disabled={!ready} onClick={() => setPanel('data')}>
           <Ellipsis size={25} strokeWidth={2.6}/>
         </button>
       </header>
@@ -147,7 +147,7 @@ export default function App() {
       </>}
       {panel === 'month' && <MonthPicker month={month} select={select} close={close}/>}
       {ledger && panel === 'stats' && <ExpenseStats entries={ledger.entries} month={month} close={close}/>}
-      {ledger && panel === 'data' && <DataMenu ledger={ledger} close={close} updated={updated} reload={load}
+      {ledger && panel === 'data' && <DataMenu ledger={ledger} month={month} close={close} updated={updated} reload={load}
         theme={theme} setTheme={setTheme}/>}
       {ledger && (panel === 'new' || (panel && typeof panel === 'object')) &&
         <Editor entry={panel === 'new' ? undefined : panel} categories={ledger.customCategories}
