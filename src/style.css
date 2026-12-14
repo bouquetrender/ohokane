@@ -43,9 +43,18 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
 .book {
   max-width: 600px;
   margin: auto;
-  padding: calc(env(safe-area-inset-top) + clamp(12px, 2vh, 24px)) max(env(safe-area-inset-right), 7vw) calc(126px + env(safe-area-inset-bottom)) max(env(safe-area-inset-left), 7vw);
+  padding: 0 max(env(safe-area-inset-right), 7vw) calc(126px + env(safe-area-inset-bottom)) max(env(safe-area-inset-left), 7vw);
+}
+.book-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-top: calc(env(safe-area-inset-top) + clamp(12px, 2vh, 24px));
+  background: var(--paper);
 }
 .wordmark { display: flex; gap: 9px; align-items: center; font-size: 22px; font-weight: 650; letter-spacing: -.055em; }
+.wordmark::after { content: ""; position: absolute; inset: 0; }
+.wordmark:active:not(:disabled) { transform: none; }
 .wordmark span { width: 21px; height: 21px; border-radius: 50%; border: 6px solid var(--blue); }
 .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
 .summary { padding: clamp(30px, 6vh, 62px) 0 32px; border-bottom: 1px solid var(--line); }

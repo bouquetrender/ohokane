@@ -90,9 +90,14 @@ export default function App() {
   const ready = !!ledger && !error
   return (
     <main className="book">
-      <header className="flex items-center justify-between">
-        <h1 className="wordmark"><span aria-hidden="true"/>ohokane</h1>
-        <button className="icon-btn -mr-2" aria-label="搜索账单、月度预算、主题与账本数据" disabled={!ready} onClick={() => setPanel('data')}>
+      <header className="book-header flex items-center justify-between -mx-3 px-3">
+        <h1>
+          <button className="wordmark" aria-label="ohokane，返回顶部"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })}>
+            <span aria-hidden="true"/>ohokane
+          </button>
+        </h1>
+        <button className="icon-btn relative -mr-2" aria-label="搜索账单、月度预算、主题与账本数据" disabled={!ready} onClick={() => setPanel('data')}>
           <Ellipsis size={25} strokeWidth={2.6}/>
         </button>
       </header>
