@@ -1,0 +1,96 @@
+import { useRef, useState } from 'react'
+import { ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet } from 'lucide-react'
+import { backupJSON, byDate, exportCSV, localDate, parseBackup, type Ledger } from './ledger'
+import { replaceLedger } from './storage'
+import { Sheet } from './Sheet'
+
+async function saveFile(ledger: Ledger, format: 'json' | 'csv') {
+  const csv = format === 'csv'
+  const file = new File([csv ? exportCSV(ledger.entries) : backupJSON(ledger)],
+    'ohokane-' + localDate() + '.' + format, { type: csv ? 'text/csv' : 'application/json' })
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] })
+      return
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+    }
+  }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(file)
+  link.download = file.name
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+}
+
+export function DataMenu({ ledger, close, updated }: {
+  ledger: Ledger; close: () => void; updated: (date?: string) => Promise<void>
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const [backup, setBackup] = useState<Ledger>()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function inspect(file: File) {
+    setError('')
+    setBusy(true)
+    try {
+      const data = parseBackup(await file.text())
+      data.entries.sort(byDate)
+      setBackup(data)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '读取文件失败。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function restore() {
+    if (!backup || busy) return
+    setBusy(true)
+    try {
+      await replaceLedger(backup)
+      await updated(backup.entries[0]?.date)
+    } catch {
+      setBusy(false)
+      setError('恢复失败，原账本未改动。请检查设备存储空间。')
+    }
+  }
+
+  return (
+    <Sheet title={backup ? '恢复备份' : '账本数据'} close={() => { if (!busy) close() }}>
+      {backup ? <>
+        <p className="mb-2">{backup.entries.length} 笔记录，{backup.customCategories.length} 个自定义分类</p>
+        {backup.entries.length > 0 && <p className="muted text-sm">
+          {backup.entries.at(-1)?.date} 至 {backup.entries[0].date}
+        </p>}
+        <p className="my-6">恢复后将覆盖当前账本的 {ledger.entries.length} 笔记录和全部自定义分类。建议先备份当前账本。</p>
+        <button className="primary" disabled={busy} onClick={restore}>确认覆盖并恢复</button>
+        <button className="w-full mt-3 py-3 muted" disabled={busy}
+          onClick={() => { setBackup(undefined); setError('') }}>取消</button>
+      </> : <>
+        <p className="text-sm muted leading-6 mb-5">
+          共 {ledger.entries.length} 笔记录，仅保存在当前设备。建议定期将 JSON 备份存到「文件」或 iCloud 云盘。
+        </p>
+        <button className="action" onClick={() => saveFile(ledger, 'json')}>
+          <ArrowDownToLine/>备份全部数据<span>JSON</span>
+        </button>
+        <button className="action" disabled={busy} onClick={() => input.current?.click()}>
+          <ArrowUpFromLine/>从备份恢复<span>JSON</span>
+        </button>
+        <input ref={input} type="file" hidden accept=".json,application/json"
+          onChange={event => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void inspect(file)
+          }}/>
+        <button className="action" onClick={() => saveFile(ledger, 'csv')}>
+          <FileSpreadsheet/>导出全部明细<span>CSV</span>
+        </button>
+      </>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </Sheet>
+  )
+}
