@@ -10,8 +10,7 @@ export interface Entry {
   createdAt: number
 }
 export interface Budget { month: string; cents: number }
-export interface Backup { entries: Entry[]; customCategories: Category[]; budgets?: Budget[] }
-export interface Ledger extends Backup { budgets: Budget[] }
+export interface Ledger { entries: Entry[]; customCategories: Category[]; budgets: Budget[] }
 
 export const presets = {
   expense: ['餐饮', '交通', '购物', '住房', '日用', '娱乐', '医疗', '旅行', '其他'],
@@ -79,16 +78,15 @@ export function backupJSON(ledger: Ledger) {
 
 const validKind = (value: unknown): value is Kind => value === 'income' || value === 'expense'
 
-export function parseBackup(source: string): Backup {
+export function parseBackup(source: string): Ledger {
   let data
   try {
     data = JSON.parse(source)
   } catch {
     throw new Error('无法读取文件，请选择 ohokane 导出的 JSON 备份。')
   }
-  if (data?.app !== 'ohokane' || ![1, 2].includes(data.version) || data.currency !== 'CNY'
-      || (data.version === 2 && !Array.isArray(data.budgets))
-      || !Array.isArray(data.entries) || !Array.isArray(data.customCategories)) {
+  if (data?.app !== 'ohokane' || data.version !== 2 || data.currency !== 'CNY'
+      || !Array.isArray(data.entries) || !Array.isArray(data.customCategories) || !Array.isArray(data.budgets)) {
     throw new Error('备份格式或版本不支持，原账本未改动。')
   }
   const names = { expense: new Set(presets.expense), income: new Set(presets.income) }
@@ -113,7 +111,6 @@ export function parseBackup(source: string): Backup {
     const { id, kind, cents, category, date, note, createdAt } = item
     return { id, kind, cents, category, date, note, createdAt }
   })
-  if (data.version === 1) return { entries, customCategories }
   const months = new Set<string>()
   const budgets = data.budgets.map((item: Budget) => {
     if (typeof item?.month !== 'string' || !validDate(item.month + '-01') || months.has(item.month)

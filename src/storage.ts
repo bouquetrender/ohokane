@@ -1,5 +1,5 @@
 import { openDB, type DBSchema } from 'idb'
-import { presets, type Backup, type Budget, type Category, type Entry, type Ledger } from './ledger'
+import { presets, type Budget, type Category, type Entry, type Ledger } from './ledger'
 
 interface BookDB extends DBSchema {
   entries: { key: string; value: Entry }
@@ -9,11 +9,11 @@ interface BookDB extends DBSchema {
 
 const db = openDB<BookDB>('ohokane', 2, {
   upgrade(database, oldVersion) {
-    if (oldVersion < 1) {
+    if (oldVersion === 0) {
       database.createObjectStore('entries', { keyPath: 'id' })
       database.createObjectStore('categories', { keyPath: ['kind', 'name'] })
     }
-    if (oldVersion < 2) database.createObjectStore('budgets', { keyPath: 'month' })
+    database.createObjectStore('budgets', { keyPath: 'month' })
   },
 })
 
@@ -46,18 +46,17 @@ export async function removeEntry(id: string) {
   await (await db).delete('entries', id)
 }
 
-export async function replaceLedger(ledger: Backup) {
+export async function replaceLedger(ledger: Ledger) {
   const tx = (await db).transaction(['entries', 'categories', 'budgets'], 'readwrite')
   const entries = tx.objectStore('entries')
   const categories = tx.objectStore('categories')
   const budgets = tx.objectStore('budgets')
   // 清空和写入必须在同一个事务中，任一记录写入失败时一起回滚。
   await Promise.all([
-    entries.clear(), categories.clear(),
+    entries.clear(), categories.clear(), budgets.clear(),
     ...ledger.entries.map(entry => entries.add(entry)),
     ...ledger.customCategories.map(category => categories.add(category)),
-    // 旧版备份不包含预算，恢复时保留设备上已有的预算。
-    ...(ledger.budgets ? [budgets.clear(), ...ledger.budgets.map(item => budgets.add(item))] : []),
+    ...ledger.budgets.map(item => budgets.add(item)),
     tx.done,
   ])
 }
