@@ -43,7 +43,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
 .book {
   max-width: 600px;
   margin: auto;
-  padding: calc(env(safe-area-inset-top) + clamp(16px, 4vh, 46px)) max(env(safe-area-inset-right), 7vw) calc(126px + env(safe-area-inset-bottom)) max(env(safe-area-inset-left), 7vw);
+  padding: calc(env(safe-area-inset-top) + clamp(12px, 2vh, 24px)) max(env(safe-area-inset-right), 7vw) calc(126px + env(safe-area-inset-bottom)) max(env(safe-area-inset-left), 7vw);
 }
 .wordmark { display: flex; gap: 9px; align-items: center; font-size: 22px; font-weight: 650; letter-spacing: -.055em; }
 .wordmark span { width: 21px; height: 21px; border-radius: 50%; border: 6px solid var(--blue); }
