@@ -1,38 +1,18 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Plus } from 'lucide-react'
-import { localDate, money, moveMonth, summarize, two, type Entry, type Ledger } from './ledger'
+import { localDate, money, moveMonth, summarize, type Entry, type Ledger } from './ledger'
 import { readLedger } from './storage'
 import { Editor } from './Editor'
 import { DataMenu } from './DataMenu'
-import { Sheet } from './Sheet'
 import { EmptyBook } from './EmptyBook'
 import { ExpenseStats } from './ExpenseStats'
 import { useTheme } from './theme'
+import { Calendar } from './Calendar'
+import { HoldButton } from './HoldButton'
+import { useUndo } from './useUndo'
+import { useBackupReminder } from './useBackupReminder'
 
-type Panel = 'month' | 'data' | 'new' | 'stats' | Entry | null
-
-function MonthPicker({ month, select, close }: {
-  month: string; select: (value: string) => void; close: () => void
-}) {
-  const [year, setYear] = useState(Number(month.slice(0, 4)))
-  return (
-    <Sheet title="选择月份" close={close}>
-      <div className="flex items-center justify-between">
-        <button className="icon-btn" aria-label="上一年" disabled={year === 1000} onClick={() => setYear(year - 1)}><ChevronLeft /></button>
-        <strong>{year} 年</strong>
-        <button className="icon-btn" aria-label="下一年" disabled={year === 9999} onClick={() => setYear(year + 1)}><ChevronRight /></button>
-      </div>
-      <div className="grid grid-cols-4 gap-2 my-6">
-        {Array.from({ length: 12 }, (_, index) => {
-          const value = year + '-' + two(index + 1)
-          return <button key={value} className="choice" aria-pressed={month === value}
-            onClick={() => select(value)}>{index + 1} 月</button>
-        })}
-      </div>
-      <button className="primary" onClick={() => select(localDate().slice(0, 7))}>回到本月</button>
-    </Sheet>
-  )
-}
+type Panel = 'month' | 'data' | 'stats' | { item?: Entry; copy?: boolean; date?: string } | null
 
 function dayTitle(value: string, today: string) {
   const date = new Date(value + 'T12:00:00')
@@ -43,11 +23,23 @@ function dayTitle(value: string, today: string) {
 export default function App() {
   const [theme, setTheme] = useTheme()
   const [today, setToday] = useState(localDate())
-  const [month, setMonth] = useState(today.slice(0, 7))
+  const [selectedMonth, setMonth] = useState('')
+  const month = selectedMonth || today.slice(0, 7)
   const [ledger, setLedger] = useState<Ledger>()
   const [panel, setPanel] = useState<Panel>(null)
   const [error, setError] = useState('')
   const [offlineFailed, setOfflineFailed] = useState(false)
+
+  const [hidden, setHidden] = useState(() => {
+    try { return localStorage.getItem('ohokane.private') === 'true' } catch { return false }
+  })
+  const undo = useUndo(load)
+  const reminder = useBackupReminder(ledger, today)
+
+  function togglePrivacy() {
+    setHidden(!hidden)
+    try { localStorage.setItem('ohokane.private', String(!hidden)) } catch { /* 仅本次生效 */ }
+  }
 
   async function load() {
     try {
@@ -60,15 +52,22 @@ export default function App() {
 
   useEffect(() => {
     const unavailable = () => setOfflineFailed(true)
+    let midnight: number
     const refresh = () => {
+      window.clearTimeout(midnight)
       if (document.visibilityState !== 'visible') return
-      setToday(localDate())
+      const now = new Date()
+      const current = localDate(now)
+      setToday(current)
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      midnight = window.setTimeout(refresh, tomorrow.getTime() - now.getTime() + 100)
       void load()
     }
     refresh()
     window.addEventListener('offline-unavailable', unavailable)
     document.addEventListener('visibilitychange', refresh)
     return () => {
+      window.clearTimeout(midnight)
       window.removeEventListener('offline-unavailable', unavailable)
       document.removeEventListener('visibilitychange', refresh)
     }
@@ -76,11 +75,12 @@ export default function App() {
 
   const close = () => setPanel(null)
   function select(value: string) {
-    setMonth(value)
+    setMonth(today.startsWith(value) ? '' : value)
     close()
     window.scrollTo(0, 0)
   }
-  async function updated(date?: string) {
+  async function updated(date?: string, deleted?: Entry) {
+    if (deleted) undo.setDeleted(deleted)
     await load()
     if (date) select(date.slice(0, 7))
     else close()
@@ -97,8 +97,9 @@ export default function App() {
             <span aria-hidden="true"/>ohokane
           </button>
         </h1>
-        <button className="icon-btn relative -mr-2" aria-label="搜索账单、月度预算、主题与账本数据" disabled={!ready} onClick={() => setPanel('data')}>
+        <button className="icon-btn relative -mr-2" aria-label={reminder.due ? '设置，有备份提醒' : '设置与账本数据'} disabled={!ready} onClick={() => setPanel('data')}>
           <Ellipsis size={25} strokeWidth={2.6}/>
+          {reminder.due && <span className="reminder-dot"/>}
         </button>
       </header>
       {offlineFailed && <p role="alert" className="muted mt-4">离线资源未能下载，请联网后重新打开。</p>}
@@ -116,18 +117,18 @@ export default function App() {
                 onClick={() => select(moveMonth(month, 1))}><ChevronRight size={21}/></button>
             </div>
           </div>
-          <button className="block mt-6 max-w-full text-left" aria-haspopup="dialog"
-            title="查看支出分类统计" onClick={() => setPanel('stats')}>
+          <HoldButton className="hold block mt-6 max-w-full text-left" aria-haspopup="dialog"
+            title="点击查看统计，长按隐藏或显示金额" onHold={togglePrivacy} onClick={() => setPanel('stats')}>
             <span className="muted flex items-center gap-1 mb-1 text-sm">
               {month === today.slice(0, 7) ? '本月支出' : '当月支出'}<ChevronRight size={14}/>
             </span>
-            <span className={'block total ' + (expense >= 1e10 ? 'long' : expense >= 1e8 ? 'medium' : '')}>
-              <span>¥</span>{money(expense)}
+            <span className={'block total ' + (hidden ? '' : expense >= 1e10 ? 'long' : expense >= 1e8 ? 'medium' : '')}>
+              <span>¥</span>{hidden ? '****' : money(expense)}
             </span>
-          </button>
+          </HoldButton>
           <div className="figures">
-            <div><span>收入</span><b>¥ {money(income)}</b></div>
-            <div><span>结余</span><b>{balance < 0 ? '−' : ''}¥ {money(Math.abs(balance))}</b></div>
+            <div><span>收入</span><b>¥ {hidden ? '****' : money(income)}</b></div>
+            <div><span>结余</span><b>{!hidden && balance < 0 ? '−' : ''}¥ {hidden ? '****' : money(Math.abs(balance))}</b></div>
           </div>
         </section>
         {days.size === 0 ? <div className="empty">
@@ -137,26 +138,28 @@ export default function App() {
         <div className="entries">
           {[...days].map(([date, items]) => <section key={date}>
             <h2 className="text-sm muted mb-2">{dayTitle(date, today)}</h2>
-            {items.map(entry => <button key={entry.id} className="entry" onClick={() => setPanel(entry)}>
+            {items.map(entry => <HoldButton key={entry.id} className="entry hold" title="点击编辑，长按复制到今天"
+              onClick={() => setPanel({ item: entry })} onHold={() => setPanel({ item: entry, copy: true })}>
               <span className="truncate">{entry.category}</span>
               <span className="muted truncate text-sm">{entry.note}</span>
-              <span className={entry.kind === 'income' ? 'positive' : ''}>
-                {entry.kind === 'income' ? '+' : '−'}{money(entry.cents)}
+              <span className={!hidden && entry.kind === 'income' ? 'positive' : ''}>
+                {hidden ? '****' : (entry.kind === 'income' ? '+' : '−') + money(entry.cents)}
               </span>
-            </button>)}
+            </HoldButton>)}
           </section>)}
         </div>}
         <footer>
-          <button aria-label="记一笔" className="add" onClick={() => setPanel('new')}><Plus size={30}/></button>
+          <button aria-label="记一笔" className="add" onClick={() => setPanel({ date: today.startsWith(month) ? today : month + '-01' })}><Plus size={30}/></button>
         </footer>
       </>}
-      {panel === 'month' && <MonthPicker month={month} select={select} close={close}/>}
+      {!panel && undo.notice}
+      {ledger && panel === 'month' && <Calendar initialMonth={month} entries={ledger.entries}
+        select={select} add={date => setPanel({ date })} close={close}/>}
       {ledger && panel === 'stats' && <ExpenseStats entries={ledger.entries} month={month} close={close}/>}
       {ledger && panel === 'data' && <DataMenu ledger={ledger} month={month} close={close} updated={updated} reload={load}
-        theme={theme} setTheme={setTheme}/>}
-      {ledger && (panel === 'new' || (panel && typeof panel === 'object')) &&
-        <Editor entry={panel === 'new' ? undefined : panel} categories={ledger.customCategories}
-          month={month} close={close} updated={updated}/>}
+        theme={theme} setTheme={setTheme} reminder={reminder} undo={undo} hidden={hidden} togglePrivacy={togglePrivacy}/>}
+      {ledger && panel && typeof panel === 'object' &&
+        <Editor {...panel} ledger={ledger} reload={load} close={close} updated={updated}/>}
     </main>
   )
 }

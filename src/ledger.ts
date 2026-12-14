@@ -1,16 +1,31 @@
 export type Kind = 'expense' | 'income'
 export interface Category { kind: Kind; name: string }
-export interface Entry {
+export interface Bill {
   id: string
   kind: Kind
   cents: number
   category: string
-  date: string
   note: string
+}
+export interface Entry extends Bill {
+  date: string
   createdAt: number
 }
+export const frequencies = { week: '每周', month: '每月', year: '每年' }
+export type Frequency = keyof typeof frequencies
+export interface Recurring extends Bill {
+  frequency: Frequency
+  day: number
+  next: string
+}
 export interface Budget { month: string; cents: number }
-export interface Ledger { entries: Entry[]; customCategories: Category[]; budgets: Budget[] }
+export interface Ledger {
+  entries: Entry[]
+  customCategories: Category[]
+  budgets: Budget[]
+  favorites: Bill[]
+  recurring: Recurring[]
+}
 
 export const presets = {
   expense: ['餐饮', '交通', '购物', '住房', '日用', '娱乐', '医疗', '旅行', '其他'],
@@ -26,6 +41,34 @@ export function localDate(date = new Date()) {
 export function moveMonth(month: string, delta: number) {
   const [year, m] = month.split('-').map(Number)
   return localDate(new Date(year, m - 1 + delta, 1)).slice(0, 7)
+}
+
+export function monthLength(month: string) {
+  const [year, m] = month.split('-').map(Number)
+  return new Date(year, m, 0).getDate()
+}
+
+export function nextOccurrence(rule: Recurring) {
+  const date = new Date(rule.next + 'T12:00:00')
+  if (rule.frequency === 'week') {
+    date.setDate(date.getDate() + 7)
+  } else {
+    date.setMonth(date.getMonth() + (rule.frequency === 'month' ? 1 : 12), 1)
+    date.setDate(Math.min(rule.day, monthLength(localDate(date).slice(0, 7))))
+  }
+  return localDate(date)
+}
+
+export function newEntry(bill: Bill, date: string, id: string = crypto.randomUUID()): Entry {
+  const { kind, cents, category, note } = bill
+  return { id, kind, cents, category, note, date, createdAt: Date.now() }
+}
+
+export function orderedCategories(ledger: Ledger, kind: Kind) {
+  const recent = ledger.entries.filter(item => item.kind === kind).sort((a, b) => b.createdAt - a.createdAt)
+  const names = [...new Set(recent.map(item => item.category))].slice(0, 3)
+  const custom = ledger.customCategories.filter(item => item.kind === kind).map(item => item.name)
+  return [...new Set([...names, ...presets[kind], ...custom])]
 }
 
 export function validDate(value: string) {
@@ -73,7 +116,7 @@ export function summarize(entries: Entry[], month: string) {
 }
 
 export function backupJSON(ledger: Ledger) {
-  return JSON.stringify({ app: 'ohokane', version: 2, currency: 'CNY', ...ledger }, null, 2)
+  return JSON.stringify({ app: 'ohokane', version: 3, currency: 'CNY', ...ledger }, null, 2)
 }
 
 const validKind = (value: unknown): value is Kind => value === 'income' || value === 'expense'
@@ -85,7 +128,8 @@ export function parseBackup(source: string): Ledger {
   } catch {
     throw new Error('无法读取文件，请选择 ohokane 导出的 JSON 备份。')
   }
-  if (data?.app !== 'ohokane' || data.version !== 2 || data.currency !== 'CNY'
+  if (data?.app !== 'ohokane' || data.version !== 3 || data.currency !== 'CNY'
+      || !Array.isArray(data.favorites) || !Array.isArray(data.recurring)
       || !Array.isArray(data.entries) || !Array.isArray(data.customCategories) || !Array.isArray(data.budgets)) {
     throw new Error('备份格式或版本不支持，原账本未改动。')
   }
@@ -98,18 +142,36 @@ export function parseBackup(source: string): Ledger {
     names[item.kind].add(item.name)
     return { kind: item.kind, name: item.name }
   })
-  const ids = new Set<string>()
-  const entries = data.entries.map((item: Entry) => {
+  function readBill(item: Bill, ids: Set<string>): Bill {
     if (!validKind(item?.kind) || typeof item.id !== 'string' || !item.id || ids.has(item.id)
         || !Number.isSafeInteger(item.cents) || item.cents <= 0 || item.cents >= 1e11
-        || !names[item.kind].has(item.category) || typeof item.note !== 'string'
-        || typeof item.date !== 'string' || !validDate(item.date)
-        || !Number.isSafeInteger(item.createdAt) || item.createdAt < 0) {
+        || !names[item.kind].has(item.category) || typeof item.note !== 'string') {
       throw new Error('备份中的记录无效或重复，原账本未改动。')
     }
     ids.add(item.id)
-    const { id, kind, cents, category, date, note, createdAt } = item
-    return { id, kind, cents, category, date, note, createdAt }
+    const { id, kind, cents, category, note } = item
+    return { id, kind, cents, category, note }
+  }
+  const entryIds = new Set<string>()
+  const entries = data.entries.map((item: Entry) => {
+    const bill = readBill(item, entryIds)
+    if (typeof item.date !== 'string' || !validDate(item.date)
+        || !Number.isSafeInteger(item.createdAt) || item.createdAt < 0) {
+      throw new Error('备份中的记录日期无效，原账本未改动。')
+    }
+    return { ...bill, date: item.date, createdAt: item.createdAt }
+  })
+  const favoriteIds = new Set<string>()
+  const favorites = data.favorites.map((item: Bill) => readBill(item, favoriteIds))
+  const ruleIds = new Set<string>()
+  const recurring = data.recurring.map((item: Recurring) => {
+    const bill = readBill(item, ruleIds)
+    const { frequency, next, day } = item
+    if (!Object.hasOwn(frequencies, frequency) || typeof frequency !== 'string'
+        || typeof next !== 'string' || !validDate(next) || !Number.isInteger(day) || day < 1 || day > 31) {
+      throw new Error('备份中的周期账单无效，原账本未改动。')
+    }
+    return { ...bill, frequency, next, day }
   })
   const months = new Set<string>()
   const budgets = data.budgets.map((item: Budget) => {
@@ -120,7 +182,7 @@ export function parseBackup(source: string): Ledger {
     months.add(item.month)
     return { month: item.month, cents: item.cents }
   })
-  return { entries, customCategories, budgets }
+  return { entries, customCategories, budgets, favorites, recurring }
 }
 
 function csvText(value: string) {

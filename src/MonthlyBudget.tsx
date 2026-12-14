@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
-import { money, moveMonth, parseCents, summarize, type Ledger } from './ledger'
+import { localDate, money, monthLength, moveMonth, parseCents, summarize, type Ledger } from './ledger'
 import { saveBudget } from './storage'
 
 function usedPercent(spent: number, budget: number) {
@@ -20,6 +20,9 @@ export function MonthlyBudget({ ledger, initialMonth, reload }: {
   const budget = ledger.budgets.find(item => item.month === month)?.cents
   const spent = useMemo(() => summarize(ledger.entries, month).expense, [ledger.entries, month])
   const remaining = (budget ?? 0) - spent
+  const today = localDate()
+  const current = today.slice(0, 7)
+  const daysLeft = month < current ? 0 : monthLength(month) - (month === current ? Number(today.slice(8)) - 1 : 0)
   const amount = parseCents(draft?.normalize('NFKC').trim() ?? '')
   const label = month.slice(0, 4) + ' 年 ' + Number(month.slice(5)) + ' 月'
 
@@ -66,6 +69,10 @@ export function MonthlyBudget({ ledger, initialMonth, reload }: {
             <div><span>已支出</span><b>¥ {money(spent)}</b></div>
             <div><span>预算</span><b>¥ {money(budget)}</b></div>
           </div>
+          {daysLeft > 0 && <div className="mt-5 text-sm flex flex-wrap justify-between gap-1">
+            <span className="muted">{month === current ? '含今天剩余' : '全月'} {daysLeft} 天</span>
+            <span>每日可用　¥ {money(Math.floor(Math.max(remaining, 0) / daysLeft))}</span>
+          </div>}
         </div>
         <button className="choice w-full mt-5" onClick={() => setDraft((budget / 100).toFixed(2))}>修改预算</button>
       </> : <form onSubmit={event => { event.preventDefault(); void save(amount) }}>

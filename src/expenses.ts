@@ -1,4 +1,4 @@
-import { byDate, localDate, type Entry } from './ledger'
+import { byDate, localDate, monthLength, moveMonth, two, type Entry } from './ledger'
 
 export const periods = { week: '周', month: '月', year: '年' }
 export type Period = keyof typeof periods
@@ -56,4 +56,39 @@ export function expenseStats(entries: Entry[], start: string, end: string) {
   }
   const categories = [...groups.values()].sort((a, b) => b.cents - a.cents)
   return { total, count: expenses.length, categories }
+}
+
+export function monthComparison(entries: Entry[], month: string, today: string, category?: string) {
+  const current = today.slice(0, 7)
+  if (month > current || month === '1000-01') return null
+  const previous = moveMonth(month, -1)
+  const partial = month === current
+  const sum = (value: string) => {
+    const last = monthLength(value)
+    const cutoff = partial ? Math.min(Number(today.slice(8)), last) : last
+    const end = value + '-' + two(cutoff)
+    return entries.reduce((total, item) => {
+      if (item.kind !== 'expense' || (category && item.category !== category)
+          || !item.date.startsWith(value) || item.date > end) return total
+      return total + item.cents
+    }, 0)
+  }
+  const before = sum(previous)
+  const difference = sum(month) - before
+  return { partial, before, difference }
+}
+
+export function annualReport(entries: Entry[], year: string) {
+  const monthly = Array<number>(12).fill(0)
+  let largest: Entry | undefined
+  let income = 0
+  for (const entry of entries) {
+    if (!entry.date.startsWith(year + '-')) continue
+    if (entry.kind === 'income') income += entry.cents
+    else {
+      monthly[Number(entry.date.slice(5, 7)) - 1] += entry.cents
+      if (!largest || entry.cents > largest.cents) largest = entry
+    }
+  }
+  return { monthly, largest, income }
 }

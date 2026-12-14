@@ -2,10 +2,14 @@ import { useState } from 'react'
 import { Search } from 'lucide-react'
 import { Editor } from './Editor'
 import { money, searchEntries, type Entry, type Ledger } from './ledger'
+import { HoldButton } from './HoldButton'
+import type { useUndo } from './useUndo'
 
-export function EntrySearch({ ledger, reload }: { ledger: Ledger; reload: () => Promise<void> }) {
+export function EntrySearch({ ledger, reload, undo }: {
+  ledger: Ledger; reload: () => Promise<void>; undo: ReturnType<typeof useUndo>
+}) {
   const [query, setQuery] = useState('')
-  const [editing, setEditing] = useState<Entry>()
+  const [editing, setEditing] = useState<{ item: Entry; copy?: boolean }>()
   const results = searchEntries(ledger.entries, query)
   const hint = !query.trim() ? '搜索全部月份的收入和支出' :
     results.length ? '找到 ' + results.length + ' 笔记录' : '没有找到匹配的记录'
@@ -22,9 +26,11 @@ export function EntrySearch({ ledger, reload }: { ledger: Ledger; reload: () => 
           }}/>
       </label>
       <p className="muted text-sm mt-4 mb-1" role="status">{hint}</p>
+      {undo.notice}
       <div className="stats-list" key={query}>
         {results.map(entry => (
-          <button key={entry.id} className="expense-detail w-full text-left" onClick={() => setEditing(entry)}>
+          <HoldButton key={entry.id} className="hold expense-detail w-full text-left"
+            onClick={() => setEditing({ item: entry })} onHold={() => setEditing({ item: entry, copy: true })}>
             <span className="wrap-anywhere">
               {entry.category}
               <time className="muted text-sm ml-3 whitespace-nowrap" dateTime={entry.date}>
@@ -35,11 +41,15 @@ export function EntrySearch({ ledger, reload }: { ledger: Ledger; reload: () => 
             <span className={entry.kind === 'income' ? 'positive' : ''}>
               {entry.kind === 'income' ? '+' : '−'}{money(entry.cents)}
             </span>
-          </button>
+          </HoldButton>
         ))}
       </div>
-      {editing && <Editor entry={editing} categories={ledger.customCategories} month={editing.date.slice(0, 7)}
-        close={() => setEditing(undefined)} updated={async () => { await reload(); setEditing(undefined) }}/>}
+      {editing && <Editor {...editing} ledger={ledger} reload={reload} close={() => setEditing(undefined)}
+        updated={async (_, deleted) => {
+          await reload()
+          setEditing(undefined)
+          if (deleted) undo.setDeleted(deleted)
+        }}/>}
     </>
   )
 }
