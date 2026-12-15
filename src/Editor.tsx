@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, Check, Copy, Delete, Plus, Star, Trash2 } from 'lucide-react'
-import { frequencies, localDate, money, newEntry, orderedCategories, validDate,
+import { CalendarDays, Check, CircleX, Copy, Delete, Plus, Star, Trash2 } from 'lucide-react'
+import { frequencies, localDate, money, newEntry, noteSuggestions, orderedCategories, validDate,
   type Bill, type Entry, type Frequency, type Kind, type Ledger, type Recurring } from './ledger'
 import { removeBill, saveBill } from './storage'
 import { appendKey, calculate, keys } from './calculator'
@@ -41,6 +41,7 @@ export function Editor({ item: initialItem, mode = 'entries', copy, date: initia
   const replaceOnType = useRef(!!item)
   const cents = calculate(amount)
   const chosen = adding ? custom.trim() : category
+  const suggestions = note || adding ? [] : noteSuggestions(kind, category)
   const dateOK = mode === 'favorites' || (validDate(date) && (ordinary || date >= today))
   const canSave = !busy && !!cents && !!chosen && dateOK
   const expression = /[+−×÷]/.test(amount)
@@ -178,9 +179,17 @@ export function Editor({ item: initialItem, mode = 'entries', copy, date: initia
       {adding && <input className="text-input" placeholder="新分类名称" aria-label="新分类名称" autoFocus
         maxLength={12} value={custom} onChange={event => setCustom(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}/>}
-      <input className="text-input" aria-label="备注" placeholder="添加备注" value={note}
-        onChange={event => setNote(event.target.value)}
-        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}/>
+      <div className="note-field">
+        <input className="text-input" aria-label="备注" placeholder="添加备注" value={note}
+          onChange={event => setNote(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}/>
+        {suggestions.length > 0 && <div className="note-suggestions" role="group" aria-label={category + '快捷备注'}>
+          {suggestions.map(text => <button key={text} onClick={() => setNote(text)}><span>{text}</span></button>)}
+        </div>}
+        {note && <button className="icon-btn muted -mr-3" aria-label="清空备注" onClick={() => setNote('')}>
+          <CircleX size={17}/>
+        </button>}
+      </div>
       <div className="pad">
         {keys.map(key => key === 'Backspace'
           ? <button key={key} aria-label="退格" disabled={busy} onClick={() => type(key)}><Delete size={23}/></button>

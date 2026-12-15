@@ -171,6 +171,13 @@ progress::-moz-progress-bar { background: var(--blue); border-radius: 4px; }
 .text-input { display: block; width: 100%; font-size: 16px; padding: 12px 0; margin-top: 6px; border-bottom: 1px solid var(--line); border-radius: 0; }
 .text-input:focus { outline: none; border-color: var(--blue); }
 .text-input::placeholder { font-size: 14px; color: var(--secondary); }
+.note-field { display: flex; align-items: center; gap: 6px; margin-top: 6px; border-bottom: 1px solid var(--line); }
+.note-field:focus-within { border-color: var(--blue); }
+.note-field .text-input { flex: 1; min-width: 66px; margin: 0; border: 0; }
+.note-suggestions { display: flex; width: min(76%, 270px); min-width: 0; }
+.note-suggestions button { flex: 1; min-width: 0; min-height: 44px; padding: 0 2px; }
+.note-suggestions span { display: block; line-height: 28px; font-size: 13px; border-radius: 16px; color: var(--accent); border: 1px solid var(--line); }
+.note-suggestions button:active span { background: var(--wash); }
 .pad { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 12px; }
 .pad button { border-radius: 12px; min-height: clamp(43px, 6.4dvh, 56px); font-size: 23px; font-weight: 450; }
 .pad button:nth-child(4n) { color: var(--accent); }

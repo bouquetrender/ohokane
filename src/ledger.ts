@@ -27,9 +27,36 @@ export interface Ledger {
   recurring: Recurring[]
 }
 
+const quickNotes: Record<Kind, Record<string, string[]>> = {
+  expense: {
+    餐饮: ['早餐', '午餐', '晚餐', '夜宵', '饮品'],
+    交通: ['地铁', '公交', '打车', '加油', '停车'],
+    购物: ['衣服', '鞋包', '数码', '美妆', '饰品'],
+    住房: ['房租', '房贷', '水费', '电费', '物业'],
+    日用: ['超市', '清洁', '洗护', '纸巾', '快递'],
+    娱乐: ['电影', '游戏', '会员', '健身', '聚会'],
+    医疗: ['挂号', '买药', '检查', '治疗', '体检'],
+    旅行: ['机票', '车票', '住宿', '门票', '租车'],
+    其他: ['话费', '网费', '学习', '宠物', '人情'],
+  },
+  income: {
+    工资: ['月薪', '底薪', '绩效', '加班', '补贴'],
+    奖金: ['年终', '季度', '全勤', '提成', '项目'],
+    兼职: ['接单', '稿费', '家教', '代购', '劳务'],
+    理财: ['利息', '分红', '基金', '股票', '债券'],
+    红包: ['生日', '春节', '节日', '婚礼', '礼金'],
+    退款: ['退货', '退票', '退订', '押金', '差价'],
+    其他: ['报销', '收款', '返现', '闲置', '补助'],
+  },
+}
+
 export const presets = {
-  expense: ['餐饮', '交通', '购物', '住房', '日用', '娱乐', '医疗', '旅行', '其他'],
-  income: ['工资', '奖金', '兼职', '理财', '红包', '退款', '其他'],
+  expense: Object.keys(quickNotes.expense),
+  income: Object.keys(quickNotes.income),
+}
+
+export function noteSuggestions(kind: Kind, category: string) {
+  return presets[kind].includes(category) ? quickNotes[kind][category] : []
 }
 
 export const two = (n: number) => String(n).padStart(2, '0')
