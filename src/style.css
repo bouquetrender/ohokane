@@ -45,6 +45,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
   margin: auto;
   padding: 0 max(env(safe-area-inset-right), 7vw) calc(126px + env(safe-area-inset-bottom)) max(env(safe-area-inset-left), 7vw);
 }
+.book, dialog {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.book.locked { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; }
+.text-input, .search-field input, .expense-detail p {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
 .book-header {
   position: sticky;
   top: 0;
@@ -57,7 +68,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
 .wordmark:active:not(:disabled) { transform: none; }
 .wordmark span { width: 21px; height: 21px; border-radius: 50%; border: 6px solid var(--blue); }
 .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
-.hold { -webkit-touch-callout: none; -webkit-user-select: none; touch-action: pan-y pinch-zoom; }
+.hold { touch-action: pan-y pinch-zoom; }
 .reminder-dot { position: absolute; top: 6px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); }
 .summary { padding: clamp(30px, 6vh, 62px) 0 32px; border-bottom: 1px solid var(--line); }
 .month { display: flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 500; min-height: 44px; }
@@ -90,13 +101,13 @@ footer {
 }
 .undo button { min-height: 44px; min-width: 48px; font-weight: 600; }
 dialog .undo { position: static; margin: 10px auto; }
-html:has(dialog[open]), body:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; }
+html:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 dialog {
   color: var(--text); background: var(--paper); margin: auto auto 0; border-radius: 26px 26px 0 0;
   width: min(100%, 490px); max-width: 100%; max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
   overflow: hidden auto; overscroll-behavior: none contain;
 }
-dialog::backdrop { background: rgb(14 20 30 / 36%); }
+dialog::backdrop { background: rgb(14 20 30 / 36%); touch-action: pinch-zoom; }
 .sheet { padding: 0 24px calc(20px + env(safe-area-inset-bottom)); overflow-x: clip; }
 .sheet > header { position: sticky; top: 0; z-index: 1; padding-top: 16px; background: var(--paper); }
 .sheet .overflow-y-auto, .stats-list, .categories { overflow-x: hidden; overscroll-behavior-x: none; }
@@ -164,6 +175,10 @@ progress::-moz-progress-bar { background: var(--blue); border-radius: 4px; }
 .pad button { border-radius: 12px; min-height: clamp(43px, 6.4dvh, 56px); font-size: 23px; font-weight: 450; }
 .pad button:nth-child(4n) { color: var(--accent); }
 .pad button:active { background: var(--wash); }
+@media (pointer: coarse) {
+  * { scrollbar-width: none; }
+  *::-webkit-scrollbar { display: none; }
+}
 @media (hover: hover) {
   .entry:hover, .month:hover, .action:hover, .category-stat:hover { color: var(--accent); }
   .icon-btn:hover, .pad button:hover, .trend button:hover, .calendar-grid button:hover { background: var(--soft); }

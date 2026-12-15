@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Plus } from 'lucide-react'
 import { localDate, money, moveMonth, summarize, type Entry, type Ledger } from './ledger'
 import { readLedger } from './storage'
@@ -27,6 +27,8 @@ export default function App() {
   const month = selectedMonth || today.slice(0, 7)
   const [ledger, setLedger] = useState<Ledger>()
   const [panel, setPanel] = useState<Panel>(null)
+  const book = useRef<HTMLElement>(null)
+  const panelOpen = panel !== null
   const [error, setError] = useState('')
   const [offlineFailed, setOfflineFailed] = useState(false)
 
@@ -73,11 +75,26 @@ export default function App() {
     }
   }, [])
 
+  useLayoutEffect(() => {
+    if (!panelOpen) return
+    // iOS 上仅隐藏滚动条仍可能滚动背景。弹窗期间把原位置保留在固定的首页内。
+    const page = book.current!
+    const offset = window.scrollY
+    page.classList.add('locked')
+    page.scrollTop = offset
+    return () => {
+      const restore = page.scrollTop
+      page.classList.remove('locked')
+      window.scrollTo(0, restore)
+    }
+  }, [panelOpen])
+
   const close = () => setPanel(null)
   function select(value: string) {
     setMonth(today.startsWith(value) ? '' : value)
+    const page = panelOpen ? book.current! : window
+    page.scrollTo(0, 0)
     close()
-    window.scrollTo(0, 0)
   }
   async function updated(date?: string, deleted?: Entry) {
     if (deleted) undo.setDeleted(deleted)
@@ -89,7 +106,7 @@ export default function App() {
   const { expense, income, balance, days } = summarize(ledger?.entries ?? [], month)
   const ready = !!ledger && !error
   return (
-    <main className="book">
+    <main ref={book} className="book">
       <header className="book-header flex items-center justify-between -mx-3 px-3">
         <h1>
           <button className="wordmark" aria-label="ohokane，返回顶部"
