@@ -6,6 +6,7 @@ import { Sheet } from './Sheet'
 import { EntrySearch } from './EntrySearch'
 import { MonthlyBudget } from './MonthlyBudget'
 import { BillList } from './BillList'
+import { PwaUpdate } from './PwaUpdate'
 import type { useUndo } from './useUndo'
 import type { useBackupReminder } from './useBackupReminder'
 import type { Theme } from './theme'
@@ -113,9 +114,10 @@ export function DataMenu({ ledger, month, close, updated, reload, theme, setThem
             <Icon/>{title}<span><ChevronRight size={16}/></span>
           </button>
         })}
-        <button className="action mb-5" aria-pressed={hidden} onClick={togglePrivacy}>
+        <button className="action" aria-pressed={hidden} onClick={togglePrivacy}>
           {hidden ? <EyeOff/> : <Eye/>}隐藏首页金额<span>{hidden ? '已开启' : '已关闭'}</span>
         </button>
+        <PwaUpdate disabled={busy}/>
         <h3 className="text-sm muted mb-2">主题</h3>
         <div className="segments mb-7" role="group" aria-label="主题">
           <button aria-pressed={theme === 'system'} onClick={() => setTheme('system')}>跟随系统</button>
