@@ -1,18 +1,21 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Plus } from 'lucide-react'
-import { localDate, money, moveMonth, summarize, type Entry, type Ledger } from './ledger'
+import { localDate, money, moveMonth, reportEntries, summarize, type Entry, type Ledger } from './ledger'
 import { readLedger } from './storage'
 import { Editor } from './Editor'
 import { DataMenu } from './DataMenu'
 import { EmptyBook } from './EmptyBook'
 import { ExpenseStats } from './ExpenseStats'
 import { useTheme } from './theme'
+import { BudgetSummary, MonthlyBudget } from './MonthlyBudget'
+import { Sheet } from './Sheet'
+import { recoveryLabels } from './settlement'
 import { Calendar } from './Calendar'
 import { HoldButton } from './HoldButton'
 import { useUndo } from './useUndo'
 import { useBackupReminder } from './useBackupReminder'
 
-type Panel = 'month' | 'data' | 'stats' | { item?: Entry; copy?: boolean; date?: string } | null
+type Panel = 'month' | 'budget' | 'data' | 'stats' | { item?: Entry; copy?: boolean; date?: string } | null
 
 function dayTitle(value: string, today: string) {
   const date = new Date(value + 'T12:00:00')
@@ -53,6 +56,10 @@ export default function App() {
   }
 
   useEffect(() => {
+    const blocked = () => setError('正在升级本地账本，请关闭其他已打开的 ohokane 窗口。')
+    const obsolete = () => setError('账本已在其他窗口升级，请刷新页面。')
+    window.addEventListener('ledger-blocked', blocked)
+    window.addEventListener('ledger-obsolete', obsolete)
     const unavailable = () => setOfflineFailed(true)
     let midnight: number
     const refresh = () => {
@@ -70,6 +77,8 @@ export default function App() {
     document.addEventListener('visibilitychange', refresh)
     return () => {
       window.clearTimeout(midnight)
+      window.removeEventListener('ledger-blocked', blocked)
+      window.removeEventListener('ledger-obsolete', obsolete)
       window.removeEventListener('offline-unavailable', unavailable)
       document.removeEventListener('visibilitychange', refresh)
     }
@@ -103,7 +112,9 @@ export default function App() {
     else close()
   }
 
-  const { expense, income, balance, days } = summarize(ledger?.entries ?? [], month)
+  const { expense, income, balance, days, totals, adjusted } = useMemo(
+    () => summarize(ledger?.entries ?? [], month), [ledger, month],
+  )
   const ready = !!ledger && !error
   return (
     <main ref={book} className="book">
@@ -147,6 +158,8 @@ export default function App() {
             <div><span>收入</span><b>¥ {hidden ? '****' : money(income)}</b></div>
             <div><span>结余</span><b>{!hidden && balance < 0 ? '−' : ''}¥ {hidden ? '****' : money(Math.abs(balance))}</b></div>
           </div>
+          {adjusted && !hidden && <p className="muted text-xs mt-3 leading-5">退款和收款抵扣原消费日的支出，不计入收入。</p>}
+          {!hidden && <BudgetSummary ledger={ledger} month={month} onClick={() => setPanel('budget')}/>}
         </section>
         {days.size === 0 ? <div className="empty">
           <EmptyBook/>
@@ -154,11 +167,16 @@ export default function App() {
         </div> :
         <div className="entries">
           {[...days].map(([date, items]) => <section key={date}>
-            <h2 className="text-sm muted mb-2">{dayTitle(date, today)}</h2>
+            <h2 className="text-sm muted mb-2 flex justify-between flex-wrap gap-1">
+              <span>{dayTitle(date, today)}</span>
+              {!hidden && <span className="text-xs self-center">
+                支 {money(totals.get(date)!.expense)}　收 {money(totals.get(date)!.income)}
+              </span>}
+            </h2>
             {items.map(entry => <HoldButton key={entry.id} className="entry hold" title="点击编辑，长按复制到今天"
               onClick={() => setPanel({ item: entry })} onHold={() => setPanel({ item: entry, copy: true })}>
-              <span className="truncate">{entry.category}</span>
-              <span className="muted truncate text-sm">{entry.note}</span>
+              <span className="truncate">{entry.recovery ? recoveryLabels[entry.recovery] : entry.category}</span>
+              <span className="muted truncate text-sm">{entry.note}{entry.tags?.map(tag => ' #' + tag)}</span>
               <span className={!hidden && entry.kind === 'income' ? 'positive' : ''}>
                 {hidden ? '****' : (entry.kind === 'income' ? '+' : '−') + money(entry.cents)}
               </span>
@@ -172,7 +190,10 @@ export default function App() {
       {!panel && undo.notice}
       {ledger && panel === 'month' && <Calendar initialMonth={month} entries={ledger.entries}
         select={select} add={date => setPanel({ date })} close={close}/>}
-      {ledger && panel === 'stats' && <ExpenseStats entries={ledger.entries} month={month} close={close}/>}
+      {ledger && panel === 'budget' && <Sheet title="月度预算" close={close}>
+        <MonthlyBudget ledger={ledger} initialMonth={month} reload={load}/>
+      </Sheet>}
+      {ledger && panel === 'stats' && <ExpenseStats entries={reportEntries(ledger.entries)} month={month} close={close}/>}
       {ledger && panel === 'data' && <DataMenu ledger={ledger} month={month} close={close} updated={updated} reload={load}
         theme={theme} setTheme={setTheme} reminder={reminder} undo={undo} hidden={hidden} togglePrivacy={togglePrivacy}/>}
       {ledger && panel && typeof panel === 'object' &&

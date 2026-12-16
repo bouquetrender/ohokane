@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { annualReport, expenseRange, expenseStats, monthComparison, periods, shiftPeriod, type Period } from './expenses'
+import { spendingHighlights } from './insights'
 import { localDate, money, two, type Entry } from './ledger'
 import { Sheet } from './Sheet'
+import './insights.css'
 
 const percentage = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
 
@@ -13,8 +15,53 @@ function share(cents: number, total: number) {
   return percentage.format(ratio)
 }
 
-function AnnualOverview({ entries, year, total, select }: {
+function Highlights({ data, sources }: {
+  data: NonNullable<ReturnType<typeof spendingHighlights>>; sources?: [string, number][]
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const { peak, cheapest, frequent, weekday, weekend, from, until } = data
+  const annual = sources === undefined
+  const range = from.slice(5).replace('-', '.') + ' – ' + until.slice(5).replace('-', '.')
+
+  return (
+    <section className="insight mt-4 mb-2">
+      <h3>{annual ? '年度回忆' : '消费洞察'}</h3>
+      {sources && <>
+        {(expanded ? sources : sources.slice(0, 3)).map(([category, delta]) => (
+          <div key={category} className="insight-row">
+            <span>{category}</span>
+            <span>{delta > 0 ? '增加' : '减少'} ¥ {money(Math.abs(delta))}</span>
+          </div>
+        ))}
+        {sources.length > 3 && <button className="positive min-h-11" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? '收起' : '查看全部 ' + sources.length + ' 项变化'}
+        </button>}
+      </>}
+      {annual && peak && <p className="insight-row">
+        <span>花费最多的一天</span><span>{peak.date.slice(5).replace('-', '.')} · ¥ {money(peak.cents)}</span>
+      </p>}
+      {annual && cheapest && <p className="insight-row">
+        <span>最省钱的月份</span><span>{Number(cheapest[0].slice(5))} 月 · ¥ {money(cheapest[1])}</span>
+      </p>}
+      {frequent && (annual || frequent.count > 1) && <div>
+        <p className="muted line-clamp-2">消费次数最多 · {frequent.name}</p>
+        <p>{frequent.count} 次，共 ¥ {money(frequent.cents)}</p>
+      </div>}
+      <p>{annual ? '最长连续零消费 ' + data.longest : '零消费 ' + data.zeroDays} 天</p>
+      {annual && [weekday, weekend].map(({ days, cents }, index) =>
+        <p className="insight-row" key={index}>
+          <span>{index ? '周末' : '工作日'} ¥ {money(cents)}</span>
+          <span className="muted">{days ? '日均 ¥ ' + money(Math.round(cents / days)) : '暂无记录'}</span>
+        </p>
+      )}
+      <small>{range}，无支出记录的日期按零消费计算。{annual && '工作日按周一至周五统计，省钱月仅比较已结束且有记录的月份。'}</small>
+    </section>
+  )
+}
+
+function AnnualOverview({ entries, year, total, select, highlights }: {
   entries: Entry[]; year: string; total: number; select: (month: string) => void
+  highlights: ReturnType<typeof spendingHighlights>
 }) {
   const { monthly, largest, income } = annualReport(entries, year)
   const peak = Math.max(1, ...monthly)
@@ -37,13 +84,12 @@ function AnnualOverview({ entries, year, total, select }: {
           </button>
         })}
       </div>
-      {largest && <>
-        <div className="flex justify-between gap-3 text-sm">
-          <span className="muted wrap-anywhere">最高单笔 · {largest.date.slice(5).replace('-', '.')} {largest.category}</span>
-          <span className="shrink-0">¥ {money(largest.cents)}</span>
-        </div>
-        <h3>支出分类排行</h3>
-      </>}
+      {largest && <div className="flex justify-between gap-3 text-sm">
+        <span className="muted wrap-anywhere">最高单笔 · {largest.date.slice(5).replace('-', '.')} {largest.category}</span>
+        <span className="shrink-0">¥ {money(largest.cents)}</span>
+      </div>}
+      {highlights && (income > 0 || total > 0) && <Highlights data={highlights}/>}
+      {largest && <h3>支出分类排行</h3>}
     </section>
   )
 }
@@ -52,18 +98,17 @@ export function ExpenseStats({ entries, month, close }: {
   entries: Entry[]; month: string; close: () => void
 }) {
   const [period, setPeriod] = useState<Period>('month')
-  const [anchor, setAnchor] = useState(() => {
-    const today = localDate()
-    return today.startsWith(month) ? today : month + '-01'
-  })
+  const today = localDate()
+  const [anchor, setAnchor] = useState(() => today.startsWith(month) ? today : month + '-01')
   const [selected, setSelected] = useState<string>()
   const { start, end, label } = expenseRange(period, anchor)
   const { total, count, categories } = expenseStats(entries, start, end)
   const detail = categories.find(category => category.name === selected)
   const amount = selected ? detail?.cents ?? 0 : total
   const size = selected ? detail?.items.length ?? 0 : count
-  const comparison = period === 'month' ? monthComparison(entries, anchor.slice(0, 7), localDate(), selected) : null
+  const comparison = period === 'month' ? monthComparison(entries, anchor.slice(0, 7), today, selected) : null
   const annual = period === 'year' && !selected
+  const highlights = period !== 'week' && !selected ? spendingHighlights(entries, start, end, today) : null
 
   return (
     <Sheet title={selected ?? (annual ? '年度账单' : '分类统计')} close={close} backLabel="返回分类统计" back={selected ? () => setSelected(undefined) : undefined}>
@@ -92,9 +137,9 @@ export function ExpenseStats({ entries, month, close }: {
             '（' + percentage.format(Math.abs(comparison.difference) / comparison.before) + '）'}
         </p>}
       </div>
-      <div className="stats-list" key={period + anchor + (selected ?? '')}>
-        {annual && <AnnualOverview entries={entries} year={start.slice(0, 4)} total={total} select={month => {
-          const today = localDate()
+      <div className={'stats-list' + (highlights ? ' with-insights' : '')} key={period + anchor + (selected ?? '')}>
+        {highlights && comparison && <Highlights data={highlights} sources={comparison.sources}/>}
+        {annual && <AnnualOverview entries={entries} year={start.slice(0, 4)} total={total} highlights={highlights} select={month => {
           setAnchor(today.startsWith(month) ? today : month + '-01')
           setPeriod('month')
         }}/>}

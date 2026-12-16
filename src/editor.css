@@ -1,0 +1,33 @@
+.entry-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  gap: 12px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.entry-field input, .entry-field select {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  text-align: right;
+  text-align-last: right;
+  font-size: 16px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.entry-field input::placeholder { font-size: 14px; color: var(--secondary); }
+.entry-field input[type=date] { max-width: 10em; }
+.entry-field input:focus, .entry-field select:focus { outline: none; }
+.entry-field:focus-within { border-bottom-color: var(--blue); }
+.entry-options { margin-bottom: 12px; }
+.note-field .note-suggestions { overflow-x: auto; scrollbar-width: none; }
+.note-field .note-suggestions button { flex: 1 0 auto; max-width: 8em; }
+.note-field .note-suggestions span { padding-inline: 3px; }
+.note-field ~ .pad { margin-top: 0; }
+.receipt-line:disabled { opacity: 1; }

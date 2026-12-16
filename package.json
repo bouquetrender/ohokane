@@ -7,10 +7,12 @@
   },
   "scripts": {
     "dev": "vite",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "tsc --noEmit && vite build && node scripts/build-worker.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
+    "fflate": "^0.8.3",
     "idb": "^8.0.3",
     "lucide-react": "^0.560.0",
     "react": "^19.2.0",

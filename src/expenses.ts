@@ -1,4 +1,4 @@
-import { byDate, localDate, monthLength, moveMonth, two, type Entry } from './ledger'
+import { byDate, localDate, moveMonth, type Entry } from './ledger.ts'
 
 export const periods = { week: '周', month: '月', year: '年' }
 export type Period = keyof typeof periods
@@ -63,19 +63,22 @@ export function monthComparison(entries: Entry[], month: string, today: string, 
   if (month > current || month === '1000-01') return null
   const previous = moveMonth(month, -1)
   const partial = month === current
-  const sum = (value: string) => {
-    const last = monthLength(value)
-    const cutoff = partial ? Math.min(Number(today.slice(8)), last) : last
-    const end = value + '-' + two(cutoff)
-    return entries.reduce((total, item) => {
-      if (item.kind !== 'expense' || (category && item.category !== category)
-          || !item.date.startsWith(value) || item.date > end) return total
-      return total + item.cents
-    }, 0)
+  const changes = new Map<string, number>()
+  let before = 0
+  let difference = 0
+  for (const item of entries) {
+    if (item.kind !== 'expense' || (category && item.category !== category)) continue
+    if (partial && item.date.slice(8) > today.slice(8)) continue
+    const earlier = item.date.startsWith(previous)
+    if (!earlier && !item.date.startsWith(month)) continue
+    const delta = earlier ? -item.cents : item.cents
+    if (earlier) before += item.cents
+    difference += delta
+    changes.set(item.category, (changes.get(item.category) ?? 0) + delta)
   }
-  const before = sum(previous)
-  const difference = sum(month) - before
-  return { partial, before, difference }
+  const sources = [...changes].filter(([, delta]) => delta !== 0)
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+  return { partial, before, difference, sources }
 }
 
 export function annualReport(entries: Entry[], year: string) {

@@ -1,0 +1,28 @@
+.budget-link {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px;
+  margin: 8px 0 -12px; text-align: left; font-size: 14px;
+}
+.budget-link span { display: inline-flex; align-items: center; gap: 2px; }
+@media (max-width: 355px) {
+  .budget-link { font-size: 13px; column-gap: 6px; }
+}
+.budget-heading, .goal-row { border-top: 1px solid var(--line); }
+.budget-heading { padding: 8px 0; min-height: 56px; }
+.upcoming summary { cursor: pointer; list-style: none; flex-wrap: wrap; }
+.upcoming summary::-webkit-details-marker { display: none; }
+.upcoming[open] summary svg { transform: rotate(180deg); }
+.goal-row { padding-bottom: 14px; }
+.goal-row progress { height: 5px; }
+.goal-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.goal-form label { font-size: 14px; color: var(--secondary); }
+.goal-form .text-input { margin: 0; color: var(--text); min-height: 48px; }
+.insight {
+  background: var(--soft); border-radius: 14px; font-size: 14px; padding: 14px;
+  line-height: 1.6; overflow-wrap: anywhere;
+}
+.insight > * + * { margin-top: 6px; }
+.insight h3:first-child { font-weight: 550; margin-top: 0; }
+.insight-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; justify-content: space-between; }
+.insight small { display: block; color: var(--secondary); font-size: 12px; }
+
+.stats-list.with-insights { height: auto; max-height: clamp(190px, 100dvh - 380px, 475px); }

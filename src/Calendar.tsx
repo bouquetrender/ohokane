@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { localDate, money, monthLength, moveMonth, summarize, two, type Entry } from './ledger'
+import { localDate, money, monthLength, moveMonth, recoveryLabels, summarize, two, type Entry } from './ledger'
 import { Sheet } from './Sheet'
 
 function compact(cents: number) {
@@ -18,10 +18,9 @@ export function Calendar({ initialMonth, entries, select, add, close }: {
   const [year, setYear] = useState(Number(month.slice(0, 4)))
   const [selected, setSelected] = useState('')
   const today = localDate()
-  const { days, expense } = summarize(entries, month)
+  const { days, expense, totals } = summarize(entries, month)
   const offset = (new Date(month + '-01T12:00:00').getDay() + 6) % 7
-  const daily = (date: string) => (days.get(date) ?? []).reduce((sum, entry) =>
-    sum + (entry.kind === 'expense' ? entry.cents : 0), 0)
+  const daily = (date: string) => totals.get(date)?.expense ?? 0
 
   function show(value: string) {
     setMonth(value)
@@ -72,7 +71,7 @@ export function Calendar({ initialMonth, entries, select, add, close }: {
         </div>
         {selected && <div className="max-h-36 overflow-y-auto">
           {(days.get(selected) ?? []).map(item => <div className="entry text-sm" key={item.id}>
-            <span className="truncate">{item.category}</span>
+            <span className="truncate">{item.recovery ? recoveryLabels[item.recovery] : item.category}</span>
             <span className="muted truncate">{item.note}</span>
             <span className={item.kind === 'income' ? 'positive' : ''}>{item.kind === 'income' ? '+' : '−'}{money(item.cents)}</span>
           </div>)}
